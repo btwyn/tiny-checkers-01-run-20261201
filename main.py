@@ -1,139 +1,139 @@
-import json,os,sys,urllib.request
-U=os.environ.get('MAKEFUN_ENV_URL') or sys.exit(1)
-F=[0]*32;R=[0]*32
+import os,json,urllib.request as u
+A=[];J=[];NM=[]
 for i in range(32):
- R[i]=i//4;F[i]=(i%4)*2+(i//4&1)
-ST=[[] for _ in range(32)];JM=[[] for _ in range(32)]
-for i in range(32):
- for a,b in((1,1),(-1,1),(1,-1),(-1,-1)):
-  f=F[i]+a;r=R[i]+b
-  if 0<=f<8 and 0<=r<8:
-   j=r*4+((f^(r&1))//2);ST[i].append(j)
-   f+=a;r+=b
-   if 0<=f<8 and 0<=r<8:JM[i].append((j,r*4+((f^(r&1))//2)))
+ r=i>>2;f=(i&3)*2+(r&1);a=[];j=[];NM.append(chr(97+f)+str(r+1))
+ for dr,df in((1,1),(1,-1),(-1,1),(-1,-1)):
+  n=r+dr;m=f+df
+  if 0<=n<8 and 0<=m<8:
+   a.append(n*4+(m-(n&1))//2);lr=r+2*dr;lf=f+2*df;j.append(lr*4+(lf-(lr&1))//2 if 0<=lr<8 and 0<=lf<8 else -1)
+  else:a.append(-1);j.append(-1)
+ A.append(a);J.append(j)
 V=[[0]*32 for _ in range(5)]
 for i in range(32):
- V[1][i]=100+R[i]**2//2;V[3][i]=100+(7-R[i])**2//2;V[2][i]=V[4][i]=250+6-abs(F[i]-3)-abs(R[i]-3)
-def jp(b,s,i,p,o,pa):
- f=0
- for q,l in JM[i]:
-  v=b[q]
-  if v and b[l]==0 and (v<3)!=(s==1) and (p%2==0 or (R[l]-R[i])*s>0):
-   f=1;b[q]=0;b[i]=0;b[l]=p
-   if p&1 and (R[l]==7 if s==1 else R[l]==0):o.append(pa+(l,))
-   else:jp(b,s,l,p,o,pa+(l,))
-   b[l]=0;b[i]=p;b[q]=v
- if not f and len(pa)>1:o.append(pa)
-def gn(b,s):
- c=[]
+ r=i>>2;f=(i&3)*2+(r&1);V[1][i]=100+6*r;V[3][i]=100+6*(7-r);c=max(0,3-max(abs(r-3),abs(f-3)))*3;V[2][i]=250+c;V[4][i]=250+c
+DR=[[],[0,1],[0,1,2,3],[2,3],[0,1,2,3]]
+H=[[0]*32 for _ in range(32)]
+N=0;BD=40000
+class AB(Exception):pass
+def jm(b,i,p,sd,pa,ca,out):
+ mv=0
+ for d in DR[p]:
+  j=A[i][d]
+  if j>=0 and b[j] and (b[j]-1)//2!=sd:
+   l=J[i][d]
+   if l>=0 and not b[l]:
+    mv=1;q=b[j];b[j]=0;b[i]=0;b[l]=p
+    if (p&1) and (l>>2)==(7 if sd==0 else 0):out.append((tuple(pa+[l]),tuple(ca+[j])))
+    else:jm(b,l,p,sd,pa+[l],ca+[j],out)
+    b[j]=q;b[i]=p;b[l]=0
+ if not mv:out.append((tuple(pa),tuple(ca)))
+def gc(b,sd):
+ out=[]
  for i,p in enumerate(b):
-  if p and (p<3)==(s==1):jp(b,s,i,p,c,(i,))
- if c:return c
- m=[]
+  if p and (p-1)//2==sd:
+   for d in DR[p]:
+    j=A[i][d]
+    if j>=0 and b[j] and (b[j]-1)//2!=sd and J[i][d]>=0 and not b[J[i][d]]:jm(b,i,p,sd,[i],[],out);break
+ return out
+def gn(b,sd):
+ c=gc(b,sd)
+ if c:c.sort(key=lambda m:-len(m[1]));return c
+ ms=[]
  for i,p in enumerate(b):
-  if p and (p<3)==(s==1):
-   for j in ST[i]:
-    if b[j]==0 and (p%2==0 or (R[j]-R[i])*s>0):m.append((i,j))
- return m
-def ap(b,pa):
- n=b[:];p=n[pa[0]];n[pa[0]]=0
- for a,c in zip(pa,pa[1:]):
-  if abs(R[c]-R[a])==2:
-   mr=(R[a]+R[c])//2;mf=(F[a]+F[c])//2;n[mr*4+((mf^(mr&1))//2)]=0
- n[pa[-1]]=p
- if p&1 and (R[pa[-1]]==7 if p<3 else R[pa[-1]]==0):n[pa[-1]]=p+1
- return n
-def ev(b):
- t=0;n=0;mb=0;mw=0
+  if p and (p-1)//2==sd:
+   for d in DR[p]:
+    j=A[i][d]
+    if j>=0 and not b[j]:ms.append(((i,j),()))
+ ms.sort(key=lambda m:(-((b[m[0][0]]&1) and (m[0][-1]>>2)==(7 if sd==0 else 0)),-H[m[0][0]][m[0][-1]]))
+ return ms
+def ev(b,sd):
+ s=0;n=0;mb=0;mw=0
  for i,p in enumerate(b):
   if p:
-   n+=1;t+=V[p][i] if p<3 else -V[p][i]
-   s=1 if p<3 else -1
-   for j in ST[i]:
-    if b[j]==0 and (p%2==0 or (R[j]-R[i])*s>0):
-     if p<3:mb+=1
-     else:mw+=1
- return t+t*(24-n)//32+(mb-mw)*(5+(24-n)//8)
-N=[0];TT={};H={};KL={};BD=40000
-class X(Exception):pass
-def qs(b,s,al,be,q,pl):
- N[0]+=1
- if N[0]>BD:raise X
- st=ev(b)*s
+   n+=1;s+=V[p][i] if p<3 else -V[p][i]
+   for d in DR[p]:
+    j=A[i][d]
+    if j>=0:
+     q=b[j]
+     if not q:
+      if p<3:mb+=1
+      else:mw+=1
+     elif (q-1)//2!=(p-1)//2 and J[i][d]>=0 and not b[J[i][d]]:
+      if p<3:mb+=1
+      else:mw+=1
+ s+=(5+(24-n)//8)*(mb-mw)
+ return s if sd==0 else -s
+def ap(b,m,sd):
+ pa,ca=m;p=b[pa[0]];b[pa[0]]=0;cp=[]
+ for x in ca:cp.append(b[x]);b[x]=0
+ q=p+1 if (p&1) and (pa[-1]>>2)==(7 if sd==0 else 0) else p
+ b[pa[-1]]=q;return(p,cp)
+def un(b,m,sd,z):
+ pa,ca=m;p,cp=z;b[pa[-1]]=0;b[pa[0]]=p
+ for x,v in zip(ca,cp):b[x]=v
+def qs(b,sd,al,be,qd):
+ global N;N+=1
+ if N>BD:raise AB
+ c=gc(b,sd)
+ if not c:
+  for i,p in enumerate(b):
+   if p and (p-1)//2==sd:
+    for d in DR[p]:
+     if A[i][d]>=0 and not b[A[i][d]]:
+      st=ev(b,sd);return be if st>=be else (al if al>st else st)
+  return -100000-qd
+ st=ev(b,sd)
  if st>=be:return be
  if st>al:al=st
- if q<=0:return al
- ms=gn(b,s)
- if not ms:return -10000+pl
- if len(ms[0])<3:return al
- for m in sorted(ms,key=lambda m:-len(m)):
-  v=-qs(ap(b,m),-s,-be,-al,q-1,pl+1)
-  if v>al:al=v
+ if qd>=8:return al
+ for m in c:
+  z=ap(b,m,sd);s=-qs(b,1-sd,-be,-al,qd+1);un(b,m,sd,z)
+  if s>al:al=s
   if al>=be:return be
  return al
-def sr(b,s,d,al,be,pl):
- N[0]+=1
- if N[0]>BD:raise X
- k=(bytes(b),s);e=TT.get(k)
- if e and e[0]>=d:
-  if e[2]==0:return e[1]
-  if e[2]==1 and e[1]>=be:return e[1]
-  if e[2]==2 and e[1]<=al:return e[1]
- if d<=0:return qs(b,s,al,be,8,pl)
- ms=gn(b,s)
- if not ms:return -10000+pl
- a0=al;bv=-10**9;bm=ms[0]
- ms.sort(key=lambda m:(-len(m),-(b[m[0]]&1 and R[m[-1]]==(7 if s==1 else 0)),-H.get(m,0)))
- if e and e[3] in ms:ms.remove(e[3]);ms=[e[3]]+ms
- k=KL.get(pl)
- if k and k in ms:ms.remove(k);ms.insert(1,k)
+def sr(b,sd,dep,al,be):
+ global N;N+=1
+ if N>BD:raise AB
+ if dep<=0:return qs(b,sd,al,be,0)
+ ms=gn(b,sd)
+ if not ms:return -100000-dep
+ bs=-1000000
  for m in ms:
-  v=-sr(ap(b,m),-s,d-1,-be,-al,pl+1)
-  if v>bv:bv=v;bm=m
-  if v>al:al=v
-  if al>=be:H[m]=H.get(m,0)+d*d;KL[pl]=m;break
- TT[k]=(d,bv,0 if a0<bv<be else 1 if bv>=be else 2,bm)
- return bv
-def rt(b,s,ms):
+  z=ap(b,m,sd);s=-sr(b,1-sd,dep-1,-be,-al);un(b,m,sd,z)
+  if s>bs:bs=s
+  if s>al:al=s
+  if al>=be:H[m[0][0]][m[0][-1]]+=dep*dep;break
+ return bs
+def rt(b,sd):
+ ms=gn(b,sd)
+ if not ms:return None
  if len(ms)==1:return ms[0]
- bm=ms[0];N[0]=0
- for d in range(1,40):
+ global N;N=0;best=ms[0]
+ for dep in range(1,31):
   try:
-   al=-10**9;cu=ms[0]
+   al=-1000000;be=1000000;cb=ms[0];cs=-1000000
    for m in ms:
-    v=-sr(ap(b,m),-s,d-1,-10**9,-al,1)
-    if v>al:al=v;cu=m
-   bm=cu;ms.remove(cu);ms.insert(0,cu)
-   if N[0]>BD:break
-  except X:break
- return bm
-def post(p,bo):
- q=urllib.request.Request(U+p,data=json.dumps(bo).encode(),headers={'content-type':'application/json'})
- with urllib.request.urlopen(q) as r:return json.load(r)
-def ix(n):
- f=ord(n[0])-97;r=int(n[1])-1;return r*4+((f^(r&1))//2)
-def nm(i):return 'abcdefgh'[F[i]]+str(R[i]+1)
-def ps(p):
- b=[0]*32
- for i,c in enumerate(p.split()[0]):b[i]={'b':1,'B':2,'w':3,'W':4}.get(c,0)
- return b,1 if p.split()[1]=='b' else -1
-cg=[0]
+    z=ap(b,m,sd);s=-sr(b,1-sd,dep-1,-be,-al);un(b,m,sd,z)
+    if s>cs:cs=s;cb=m
+    if s>al:al=s
+   best=cb;ms.remove(cb);ms.insert(0,cb)
+  except AB:break
+ return best
+def ps(st):
+ a=st.split();return['.bBwW'.find(c) for c in a[0]],0 if a[1]=='b' else 1
+U=os.environ['MAKEFUN_ENV_URL']
+def post(p,o):
+ r=u.Request(U+p,data=json.dumps(o).encode(),method='POST')
+ try:
+  with u.urlopen(r) as x:return json.load(x)
+ except Exception:return None
 while True:
  g=post('/game',{})
- if g['status']=='done':break
- if g['game']!=cg[0]:cg[0]=g['game'];TT.clear();H.clear();KL.clear()
- while g['status']=='your_move':
-  b,s=ps(g['position']);lg=g['legal_moves']
-  ms=[tuple(ix(x) for x in (m[i:i+2] for i in range(0,len(m),2))) for m in lg]
-  try:ch=rt(b,s,ms)
-  except Exception:ch=ms[0]
-  mv=''.join(nm(i) for i in ch)
-  try:g=post('/move',{'game':g['game'],'move':mv})
-  except Exception:
-   for m in lg:
-    try:g=post('/move',{'game':g['game'],'move':m});break
-    except Exception:continue
-   else:
-    try:post('/resign',{'game':g['game']})
-    except Exception:pass
-    break
+ if not g or g.get('status')=='done':break
+ while g.get('status')=='your_move':
+  b,sd=ps(g['position']);m=rt(b,sd)
+  if m is None:post('/resign',{'game':g['game']});break
+  r=post('/move',{'game':g['game'],'move':''.join(NM[i] for i in m[0])})
+  if r is None:r=post('/move',{'game':g['game'],'move':g['legal_moves'][0]})
+  if r is None:post('/resign',{'game':g['game']});break
+  g=r
